@@ -226,6 +226,13 @@ impl HookEvidence {
                     || session["evidence"] == "completion-hook")
                 && turn_started.is_none_or(|at| e.at_ms >= at)
         }) {
+            if completion.source == "hermes" {
+                session["navigationTarget"] = completion.data["navigationTarget"].clone();
+                facts(session)["turnStartedAt"] = completion.data["startedAtMs"]
+                    .as_i64()
+                    .map(iso)
+                    .unwrap_or(Value::Null);
+            }
             session["state"] = json!("idle");
             advance(session, completion.at_ms);
             let facts = facts(session);

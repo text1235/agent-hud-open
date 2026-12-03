@@ -93,6 +93,7 @@ impl Service {
             let answers = snapshots.clone();
             let events = app.clone();
             let updates = app.clone();
+            let flights = app.clone();
             product.start(extension::HostContext {
                 snapshot: Arc::new(move || {
                     let backend = snapshots.upgrade().ok_or("Application is stopping")?;
@@ -121,6 +122,9 @@ impl Service {
                     let _ = events.emit("product:event", value);
                 }),
                 update: Arc::new(move |notice| coordinator::update_notice(&updates, notice)),
+                fly: Arc::new(move |flight| {
+                    crate::activity::publish(&flights, "hud:flight", &flight)
+                }),
                 requests: requests.clone(),
             })?;
         }

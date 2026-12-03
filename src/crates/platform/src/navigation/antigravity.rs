@@ -211,6 +211,11 @@ pub(super) fn navigate(id: &str, port: u16) -> Result<bool, String> {
 /// Whether the debugging port is closed (`agents::access`): its file is not
 /// read and nothing connects to it, so the app opens by its other ways.
 fn closed() -> bool {
+    // This Windows edition retains its existing user-requested exact-session
+    // navigation. This opens no language-server, quota or message route.
+    if cfg!(windows) {
+        return false;
+    }
     use agent_hud_agents::access::{Access, Use};
     Access::BUILT_IN
         .closed_for_all(agent_hud_agents::antigravity::AGENT.id, Use::DebugPort)
@@ -265,9 +270,11 @@ mod tests {
         std::fs::write(&path, "0\n").unwrap();
         assert_eq!(port_in(&path), None);
 
-        assert!(closed());
-        assert_eq!(devtools_port(temp.path()), None);
-        assert_eq!(navigate(ID, 1), Ok(false));
+        if !cfg!(windows) {
+            assert!(closed());
+            assert_eq!(devtools_port(temp.path()), None);
+            assert_eq!(navigate(ID, 1), Ok(false));
+        }
     }
 
     #[test]

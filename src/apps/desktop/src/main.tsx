@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@agent-hud/app/styles.css";
 import App from "@agent-hud/app";
+import { workbenchPage } from "./WorkbenchPage";
 import { StartupReady } from "./StartupReady";
 import { loadCatalog } from "@agent-hud/ui/catalogs";
 import { Button } from "@agent-hud/ui/components/button";
@@ -26,12 +27,25 @@ function render(children: React.ReactNode) {
 if (nativeSurface) {
   // Pictures choose a language from their job. Both surfaces keep their own
   // loading and error paths rather than preloading the system language.
-  render(<App />);
+  render(
+    <App
+      extensionPages={[workbenchPage]}
+      version="0.1.8"
+      productName="Agent HUD Next"
+    />,
+  );
 } else {
   void Promise.resolve()
     .then(() => loadCatalog(interfaceLanguage("system")))
     .then(
-      () => render(<App />),
+      () =>
+        render(
+          <App
+            extensionPages={[workbenchPage]}
+            version="0.1.8"
+            productName="Agent HUD Next"
+          />,
+        ),
       (error: unknown) => {
         console.error("Agent HUD startup catalog:", error);
         render(

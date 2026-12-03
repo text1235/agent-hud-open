@@ -40,7 +40,7 @@ impl Shared {
                 state: state_value,
             },
         );
-        let Ok(items) = parsed else {
+        let Ok(mut items) = parsed else {
             for (id, pending) in &mut state.pending {
                 if pending.item.thread == thread {
                     self.requests.cancel(id);
@@ -51,6 +51,9 @@ impl Shared {
             self.publish_waiting();
             return;
         }; // Unknown withdraws cards; only an observed absence settles dismissals.
+        if self.questions_only.load(Ordering::Acquire) {
+            items.retain(|item| item.question.is_some());
+        }
         let ids = items
             .iter()
             .map(|item| item.id.as_str())

@@ -221,6 +221,7 @@ pub fn run_with_options(
                         eprintln!("Agent HUD client hooks: {error}");
                     }
                 }
+                runtime.configure_desktop_questions()?;
                 let launch_at_login = runtime.launch_at_login_enabled();
                 let data = agent_hud_runtime::local_tools_directory()?;
                 let service = Service::start(

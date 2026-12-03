@@ -232,3 +232,26 @@ fn shutdown_from_another_thread_ends_a_blocked_wait_and_later_reads() {
     drop(connection);
     worker.join().unwrap();
 }
+
+#[test]
+fn readiness_after_an_exact_frame_read_does_not_block_the_answer_loop() {
+    let (release, released) = tokio::sync::oneshot::channel();
+    let (path, worker) = serve(|mut server| async move {
+        let bytes = serde_json::to_vec(&json!({"ready":true})).unwrap();
+        server
+            .write_all(&(bytes.len() as u32).to_le_bytes())
+            .await
+            .unwrap();
+        server.write_all(&bytes).await.unwrap();
+        let _ = released.await;
+    });
+    let mut connection = DesktopIpc::connect(&path, Duration::from_secs(3)).unwrap();
+    assert_eq!(connection.receive().unwrap(), json!({"ready":true}));
+    assert_eq!(
+        connection.wait_for_message(Duration::from_millis(50)),
+        Ok(false)
+    );
+    release.send(()).unwrap();
+    drop(connection);
+    worker.join().unwrap();
+}

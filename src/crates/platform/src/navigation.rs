@@ -134,6 +134,17 @@ fn session_url_on(target: &Value, os: Os, registered: impl Fn(&str) -> bool) -> 
     }
     let id = target["id"].as_str()?;
     match kind {
+        "hermes-session" | "hermesSession"
+            if id.len() <= 200
+                && id.contains('_')
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) =>
+        {
+            let mut url = reqwest::Url::parse("hermes://open").ok()?;
+            url.path_segments_mut().ok()?.push(id);
+            Some(url.into())
+        }
         "claude-project-thread" if os == Os::MacOs => {
             let project = claude_project_id(target["projectId"].as_str()?, "chan_")?;
             let thread = claude_project_id(id, "cmsg_")?;

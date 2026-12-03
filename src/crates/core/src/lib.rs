@@ -29,6 +29,7 @@ pub mod demo;
 mod discovery;
 mod dispatch;
 mod guide;
+mod hermes_completions;
 mod hook_events;
 mod host;
 mod ingestion;
@@ -44,6 +45,7 @@ mod quota_history;
 pub mod replies;
 pub mod requests;
 mod session_breakdown;
+mod session_navigation;
 mod session_usage;
 mod sessions;
 mod settings;
@@ -93,6 +95,7 @@ pub(crate) fn iso(at: i64) -> Value {
 pub struct AgentHudCore {
     requests: requests::Requests,
     hook_events: hook_events::HookEvidence,
+    hermes_completions: hermes_completions::Reader,
     island_events: island_events::Tracker,
     source_notice: Option<String>,
     provider_roots: Vec<(PathBuf, &'static str)>,
@@ -183,6 +186,9 @@ impl AgentHudCore {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
         let mut settings = json!({"quotaDisplay":"consumed","codexHomes":[],"claudeHomes":[],"antigravityCliSettings":[],"appearance":"system","appearanceFollowsScreen":false,"language":"system","clientHooks":false,"optInApprovals":[],"readCopilotQuota":false,"quotaReading":{},"agentRoutes":{},"approvalWaitMinutes":10,"launchAtLogin":true,"animations":true,"hudVisible":true,"showMenuBarIcon":true,"hudTools":false,"claudeAnswers":true,"agentMessages":false,"agentMessagesAsUser":false,"agentMessagesReplies":"whenNeeded","agentMessagesSteerOnOwn":false,"agentMessagesLimit":10,"agentStartFolders":[],"claudeMessages":true,"deepseekMessages":true,"liveStatus":true,"answerInHud":true,"answerOn":[],"answerOff":[],"autoApprove":false,"autoApproveOn":[],"autoApproveOff":[],"relayReading":[],"customPrices":{},"relayMultipliers":{},"localKinds":{},"guide":null});
+        settings["codexDesktopQuestions"] = json!(false);
+        settings["hudPrimaryOnly"] = json!(false);
+        settings["hudScreenId"] = json!("");
         if let Some(values) = stored["settings"].as_object() {
             for (key, value) in values {
                 if settings.get(key).is_some() {
@@ -231,6 +237,7 @@ impl AgentHudCore {
         Self {
             requests,
             hook_events: hook_events::HookEvidence::default(),
+            hermes_completions: hermes_completions::Reader::default(),
             island_events: island_events::Tracker::new(),
             source_notice: None,
             provider_roots: roots

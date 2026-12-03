@@ -1,6 +1,8 @@
 /* Settings → Display: the screen picked at the top and what its HUD shows at
  * all, the HUD and its panel there, then what every screen shares, then the
  * resets. Each section lives in ./display. */
+import { useState } from "react";
+import { Button } from "@agent-hud/ui/components/button";
 import { defaultHUDConfig } from "@agent-hud/hud/model";
 import { useT } from "@agent-hud/ui/format-context";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
@@ -23,6 +25,7 @@ import { ResetSection } from "./display/ResetSection";
 
 export function DisplayPane({
   snapshot,
+  action,
   active = true,
   config: supplied,
   update,
@@ -42,10 +45,48 @@ export function DisplayPane({
     monitors.length > 1
       ? monitors.find((monitor) => monitor.screenId === selectedScreenId)
       : undefined;
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const switchScreen = async (id: string) => {
+    if (switching) return;
+    setSwitching(true);
+    setSwitchError(null);
+    try {
+      await action("set_setting", { key: "hudScreenId", value: id });
+      onSelectScreen(id);
+    } catch (error) {
+      setSwitchError(String(error));
+    } finally {
+      setSwitching(false);
+    }
+  };
   const several = monitors.length > 1;
   const shared = { config, update, t };
   return (
     <Page>
+      {several && (
+        <Section title="HUD 屏幕切换">
+          <Row title="将 HUD 移到" subtitle="点击屏幕按钮移动 HUD 和问题卡片。">
+            <div style={{ display: "flex", gap: 8 }}>
+              {monitors.map((m) => (
+                <Button
+                  key={m.screenId}
+                  disabled={switching}
+                  variant={
+                    snapshot.settings.hudScreenId === m.screenId
+                      ? "default"
+                      : "outline"
+                  }
+                  onClick={() => void switchScreen(m.screenId)}
+                >
+                  {screenName(m)}
+                </Button>
+              ))}
+            </div>
+          </Row>
+          {switchError && <p role="alert">{switchError}</p>}
+        </Section>
+      )}
       <Columns>
         <Column>
           <Section

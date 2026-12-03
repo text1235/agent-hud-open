@@ -80,10 +80,19 @@ pub(crate) async fn native_request(
         let mut params=params;
         // The demo never reaches outside its own folder: no login item, no
         // client's hooks.
-        if method=="set_setting" && app.state::<AppState>().demo && matches!(params["key"].as_str(),Some("launchAtLogin"|"clientHooks"|"optInApprovals")) {
+        if method=="set_setting" && app.state::<AppState>().demo && matches!(params["key"].as_str(),Some("launchAtLogin"|"clientHooks"|"optInApprovals"|"codexDesktopQuestions")) {
             return Err(agent_hud_runtime::l10n::tr("The demo leaves this setting alone."));
         }
         if method=="set_setting" {if let Some(value)=app.state::<system::System>().set_setting(params["key"].as_str().ok_or("Setting key is required")?,&params["value"])? {params["value"]=value;}}
+        if method=="set_setting" && params["key"]=="codexDesktopQuestions" {
+            let enabled=params["value"].as_bool().ok_or("codexDesktopQuestions must be a boolean")?;
+            let _action=hook_actions.lock().unwrap_or_else(PoisonError::into_inner);
+            if stopped.load(Ordering::Acquire){return Err("The application is stopping".into());}
+            let previous={let mut hooks=hooks.lock().unwrap_or_else(PoisonError::into_inner);let previous=hooks.desktop_questions_enabled();hooks.configure_desktop_questions(enabled)?;previous};
+            let result=backend.lock().unwrap_or_else(PoisonError::into_inner).request(&app,&method,params);
+            if result.is_err() && hooks.lock().unwrap_or_else(PoisonError::into_inner).configure_desktop_questions(previous).is_err(){return Err("The Desktop question setting failed and its previous state could not be restored".into());}
+            return result;
+        }
         if method=="set_setting" && params["key"]=="clientHooks" {
             let enabled=params["value"].as_bool().ok_or("clientHooks must be a boolean")?;
             let _action=hook_actions.lock().unwrap_or_else(PoisonError::into_inner);

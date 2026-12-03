@@ -15,9 +15,9 @@ use std::{
 /// desktop app's Tauri configuration gives it. A build uses its own system's
 /// name; the test below checks all three on every system.
 #[allow(dead_code)]
-pub(crate) const MAC: &str = "app.agenthud.mac";
+pub(crate) const MAC: &str = "com.agenthud.next.preview";
 #[allow(dead_code)]
-pub(crate) const WINDOWS: &str = "app.agenthud.windows";
+pub(crate) const WINDOWS: &str = "com.agenthud.next.preview";
 #[allow(dead_code)]
 pub(crate) const LINUX: &str = "app.agenthud.linux";
 /// The name earlier builds used on every system.

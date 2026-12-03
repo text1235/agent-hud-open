@@ -30,7 +30,7 @@ use windows_sys::Win32::{
         EqualSid, GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER,
     },
     System::{
-        Pipes::GetNamedPipeServerProcessId,
+        Pipes::{GetNamedPipeServerProcessId, PeekNamedPipe},
         Threading::{
             GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
         },
@@ -38,6 +38,13 @@ use windows_sys::Win32::{
 };
 
 pub fn endpoint(_data: &Path) -> PathBuf {
+    #[cfg(test)]
+    if _data
+        .to_string_lossy()
+        .starts_with(r"\\.\pipe\agenthud-codex-")
+    {
+        return _data.to_owned();
+    }
     PathBuf::from(r"\\.\pipe\codex-ipc")
 }
 
@@ -152,7 +159,32 @@ impl LocalSocket {
 
     pub fn wait_for_message(&self, timeout: Duration) -> Result<bool, IpcError> {
         self.runtime.block_on(async {
-            match guarded(&self.closer, timeout, self.pipe.readable()).await {
+            match guarded(&self.closer, timeout, async {
+                loop {
+                    let mut available = 0;
+                    // Tokio may retain readiness after an exact frame read.
+                    // Inspect the pipe without consuming the next frame.
+                    if unsafe {
+                        PeekNamedPipe(
+                            self.pipe.as_raw_handle(),
+                            std::ptr::null_mut(),
+                            0,
+                            std::ptr::null_mut(),
+                            &mut available,
+                            std::ptr::null_mut(),
+                        )
+                    } == 0
+                    {
+                        return Err(io::Error::last_os_error());
+                    }
+                    if available > 0 {
+                        return Ok(());
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            {
                 Ok(Some(())) => Ok(true),
                 Ok(None) => Ok(false),
                 Err(error) => Err(IpcError::from(error)),

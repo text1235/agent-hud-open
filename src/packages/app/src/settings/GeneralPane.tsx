@@ -83,6 +83,16 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
 
   return (
     <Page>
+      <Section title="Codex 桌面端问题">
+        <ToggleRow
+          title="在 HUD 回答 Codex 桌面端问题"
+          subtitle="回答发送回原会话；不安装客户端回调。"
+          checked={settings.codexDesktopQuestions ?? false}
+          disabled={pending}
+          change={setting("codexDesktopQuestions")}
+        />
+        {problem(["codexDesktopQuestions"])}
+      </Section>
       <Columns>
         <Column>
           <Section title={t("Appearance & language")}>

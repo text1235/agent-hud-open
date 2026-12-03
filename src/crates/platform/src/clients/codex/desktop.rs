@@ -48,6 +48,7 @@ struct State {
 }
 struct Shared {
     active: AtomicBool,
+    questions_only: AtomicBool,
     state: Mutex<State>,
     changed: Condvar,
     requests: Requests,
@@ -60,12 +61,17 @@ pub struct CodexDesktopObserver {
     worker: Option<JoinHandle<()>>,
 }
 impl CodexDesktopObserver {
+    #[cfg(all(test, windows))]
+    fn start_at(path: PathBuf, requests: Requests, wake: Wake) -> Result<Self, String> {
+        Self::start(path, requests, wake)
+    }
     pub fn start(data_directory: PathBuf, requests: Requests, wake: Wake) -> Result<Self, String> {
         if !data_directory.is_absolute() {
             return Err("Codex data directory must be absolute".into());
         }
         let shared = Arc::new(Shared {
             active: AtomicBool::new(true),
+            questions_only: AtomicBool::new(false),
             state: Mutex::new(State {
                 reported: HashMap::new(),
                 known: HashMap::new(),
@@ -87,6 +93,34 @@ impl CodexDesktopObserver {
             shared,
             worker: Some(worker),
         })
+    }
+    pub fn set_questions_only(&self, enabled: bool) {
+        self.shared.questions_only.store(enabled, Ordering::Release);
+        let known = {
+            let state = self
+                .shared
+                .state
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if enabled {
+                for (id, pending) in &state.pending {
+                    if pending.item.question.is_none() {
+                        if let Some(connection) = state.answer_connections.get(id) {
+                            connection.shutdown();
+                        }
+                    }
+                }
+            }
+            state
+                .known
+                .iter()
+                .map(|(id, v)| (id.clone(), v.owner.clone(), v.state.clone()))
+                .collect::<Vec<_>>()
+        };
+        for (id, owner, value) in known {
+            self.shared.reconcile(&id, &owner, value);
+        }
+        (self.shared.wake)();
     }
     pub fn update_sessions(&self, sessions: &[Value]) {
         let now = Instant::now();
@@ -237,3 +271,7 @@ impl Shared {
 // The fixtures stand up a Unix socket in place of Codex Desktop.
 #[cfg(all(test, unix))]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[path = "desktop/tests/windows.rs"]
+mod windows_tests;

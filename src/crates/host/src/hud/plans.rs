@@ -142,6 +142,30 @@ pub(crate) struct Planner {
     configured: HashMap<String, (HudConfig, Rect, f64)>,
 }
 
+fn display_visible(monitor: &HudMonitor, settings: &Value, selected: Option<&str>) -> bool {
+    settings["hudVisible"] != false
+        && if selected.is_some() {
+            selected == Some(monitor.screen_id.as_str())
+        } else {
+            settings["hudPrimaryOnly"] != true || monitor.primary
+        }
+}
+
+fn selected_screen<'a>(
+    monitors: impl Iterator<Item = &'a HudMonitor> + Clone,
+    settings: &Value,
+) -> Option<&'a str> {
+    let requested = settings["hudScreenId"]
+        .as_str()
+        .filter(|id| !id.is_empty())?;
+    monitors
+        .clone()
+        .find(|monitor| monitor.screen_id == requested)
+        .or_else(|| monitors.clone().find(|monitor| monitor.primary))
+        .or_else(|| monitors.clone().next())
+        .map(|monitor| monitor.screen_id.as_str())
+}
+
 impl Planner {
     /// Measures the displays again; returns them when they changed. The owners
     /// of disconnected screens are ended first.
@@ -203,7 +227,8 @@ impl Planner {
         snapshot: Option<&Value>,
         now_ms: i64,
     ) {
-        let visible = snapshot.is_none_or(|snapshot| snapshot["settings"]["hudVisible"] != false);
+        let settings = snapshot.map(|s| &s["settings"]).unwrap_or(&Value::Null);
+        let selected = selected_screen(self.displays.iter().map(|d| &d.info), settings);
         // Read only for a screen that asks: it is the system's own list.
         let mut full_screen = None;
         for display in &self.displays {
@@ -218,14 +243,22 @@ impl Planner {
                     && full_screen
                         .get_or_insert_with(crate::screens::full_screen)
                         .holds(&monitor.screen_id));
-            let config = plan(display, view, snapshot, visible && !hidden, now_ms);
+            let config = plan(
+                display,
+                view,
+                snapshot,
+                display_visible(monitor, settings, selected) && !hidden,
+                now_ms,
+            );
             let id = display.info.screen_id.clone();
             let signature = (
                 config.clone(),
                 display.info.bounds,
                 display.info.scale_factor,
             );
-            if self.configured.get(&id) == Some(&signature) {
+            if self.configured.get(&id) == Some(&signature)
+                && native_placement_current(app, display, &config)
+            {
                 continue;
             }
             match configure_display(app, config, display.clone()) {
@@ -237,5 +270,75 @@ impl Planner {
         }
     }
 }
+fn native_placement_current(app: &tauri::AppHandle, display: &Display, config: &HudConfig) -> bool {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, display, config);
+        true
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::Manager;
+        // A user drag owns placement until drop; the saved plan must not pull it back.
+        let dragging = app
+            .try_state::<super::HudWindows>()
+            .and_then(|windows| {
+                let owner = windows
+                    .0
+                    .lock()
+                    .ok()?
+                    .get(&display.info.screen_id)
+                    .cloned()?;
+                let dragging = owner.state.lock().ok()?.drag.is_some();
+                Some(dragging)
+            })
+            .unwrap_or(false);
+        if dragging {
+            return true;
+        }
+        let Some(window) = app.get_webview_window(&display.info.window_label) else {
+            return !config.visible;
+        };
+        let visible = window.is_visible().unwrap_or(false);
+        let expected = super::edge_frame(
+            super::dock_bounds(&display.monitor),
+            display.info.scale_factor,
+            config,
+        );
+        let actual = window
+            .outer_position()
+            .ok()
+            .zip(window.outer_size().ok())
+            .map(|(p, s)| super::Rect {
+                x: p.x,
+                y: p.y,
+                width: s.width,
+                height: s.height,
+            });
+        placement_matches(config.visible, visible, expected, actual)
+    }
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn placement_matches(
+    wanted_visible: bool,
+    visible: bool,
+    expected: super::Rect,
+    actual: Option<super::Rect>,
+) -> bool {
+    if wanted_visible != visible {
+        return false;
+    }
+    if !wanted_visible {
+        return true;
+    }
+    actual.is_some_and(|actual| {
+        i64::from(actual.x).abs_diff(i64::from(expected.x)) <= 1
+            && i64::from(actual.y).abs_diff(i64::from(expected.y)) <= 1
+            && actual.width.abs_diff(expected.width) <= 1
+            && actual.height.abs_diff(expected.height) <= 1
+    })
+}
+
 #[cfg(test)]
 mod tests;

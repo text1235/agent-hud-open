@@ -14,6 +14,7 @@ import type {
 } from "@agent-hud/hud/model";
 import type { Direction } from "@agent-hud/hud/bots/mark-director";
 import type { Snapshot, NativeMethod } from "@agent-hud/protocol";
+import { singleAlertDisplay } from "./lib/alert-display";
 import type {
   NativeHUDGeometry,
   NativeHUDMonitor,
@@ -220,7 +221,11 @@ export default function NativeHUDSurface({
     };
   }, [screenId]);
   if (isTauri() && (!geometry || geometry.screenId !== screenId)) return null;
+  const alertOwner = isTauri()
+    ? singleAlertDisplay(screenId, monitors, snapshot.settings)
+    : undefined;
   const underPointer = (() => {
+    if (alertOwner !== undefined) return alertOwner;
     if (!isTauri() || !geometry || monitors.length <= 1) return true;
     if (!nativePointer?.point) return primary;
     const globalX = nativePointer.point.x + geometry.canvas.x;
@@ -264,7 +269,9 @@ export default function NativeHUDSurface({
       edge={shownConfig.mode === "notch" ? "top" : shownConfig.edge}
     >
       <HUDScene
-        snapshot={snapshot}
+        snapshot={
+          alertOwner === false ? { ...snapshot, approvals: [] } : snapshot
+        }
         config={shownConfig}
         dragPreview={dragPreview}
         dragEndSequence={dragEndSequence}

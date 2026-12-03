@@ -10,6 +10,8 @@ pub type ReadSnapshot = Arc<dyn Fn() -> Result<Value, String> + Send + Sync>;
 pub type Query = Arc<dyn Fn(&str, Value) -> Result<Value, String> + Send + Sync>;
 pub type Answer = Arc<dyn Fn(&str, Value) -> Result<Value, String> + Send + Sync>;
 pub type Publish = Arc<dyn Fn(Value) + Send + Sync>;
+pub use agent_hud_messaging::Flight;
+pub type Fly = Arc<dyn Fn(Flight) + Send + Sync>;
 /// What agent messages send through when a product has senders of its own
 /// (`ProductExtension::delivery`).
 pub struct Delivery {
@@ -47,6 +49,8 @@ pub struct HostContext {
     pub query: Query,
     pub answer: Answer,
     pub publish: Publish,
+    /// Product-owned dispatches share the same flight renderer as agent messages.
+    pub fly: Fly,
     pub update: ShowUpdate,
     /// Puts a product's own requests to the person, as cards: those of the
     /// clients its senders drive over ACP (`delivery::acp::AcpDriver::new`).

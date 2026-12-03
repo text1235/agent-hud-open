@@ -1,9 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agent HUD",
-  "mainBinaryName": "Agent HUD",
-  "version": "0.1.0",
-  "identifier": "app.agenthud.mac",
+  "productName": "Agent HUD Next",
+  "version": "0.1.8",
+  "identifier": "com.agenthud.next.preview",
   "build": {
     "beforeDevCommand": "pnpm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Agent HUD \u2014 Settings",
+        "title": "Agent HUD Next — Settings",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "width": 960,
@@ -31,11 +30,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": [
-      "icons/icon.icns",
-      "icons/icon.ico",
-      "icons/icon.png"
-    ],
+    "icon": ["icons/icon.icns", "icons/icon.ico", "icons/icon.png"],
     "resources": {
       "resources/": "./"
     }

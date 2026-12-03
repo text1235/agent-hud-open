@@ -31,6 +31,12 @@ fn newer_observation(slot: &mut Option<HookEvent>, event: &HookEvent) -> bool {
 
 impl HookEvidence {
     pub(crate) fn ingest(&mut self, events: &[HookEvent], now: i64) -> bool {
+        self.ingest_inner(events, now, false)
+    }
+    pub(crate) fn ingest_native_hermes(&mut self, events: &[HookEvent], now: i64) -> bool {
+        self.ingest_inner(events, now, true)
+    }
+    fn ingest_inner(&mut self, events: &[HookEvent], now: i64, native_hermes: bool) -> bool {
         let mut changed = false;
         self.completions
             .retain(|_, at| *at > now.saturating_sub(30 * DAY));
@@ -92,7 +98,10 @@ impl HookEvidence {
                 }
                 "attention" => hooks.is_some_and(|hooks| hooks.attention),
                 "compaction" => hooks.is_some_and(|hooks| hooks.compaction.is_some()),
-                "completion" => COMPLETION_SOURCES.contains(&event.source.as_str()),
+                "completion" => {
+                    COMPLETION_SOURCES.contains(&event.source.as_str())
+                        || (native_hermes && event.source == "hermes")
+                }
                 _ => false,
             };
             if !supported {

@@ -85,6 +85,9 @@ export interface SourcePreferences {
 export type QuotaReadingLevel = "off" | "official" | "full";
 
 export interface AppSettings {
+  codexDesktopQuestions?: boolean;
+  hudPrimaryOnly?: boolean;
+  hudScreenId?: string;
   /** Live status and completion reminders for every client that has not
    * been set on its own page (`SourcePreferences.live`). Default on. */
   liveStatus?: boolean;

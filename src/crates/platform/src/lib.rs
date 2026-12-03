@@ -236,6 +236,11 @@ const DATA_DIR_VARIABLE: &str = "AGENTHUD_DATA_DIR";
 
 fn directory(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
+        .or_else(|| {
+            (key == DATA_DIR_VARIABLE)
+                .then(|| std::env::var_os("AGENTHUD_NEXT_DATA_DIR"))
+                .flatten()
+        })
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
 }

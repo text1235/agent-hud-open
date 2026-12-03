@@ -37,6 +37,11 @@ pub(crate) fn log_session(log: &Log, now: i64, subagents_at: Option<i64>) -> Val
     ) {
         session["navigationTarget"] = target;
     }
+    if log.source == "hermes" {
+        if let Some(target) = crate::session_navigation::hermes_target(&log.id) {
+            session["navigationTarget"] = target;
+        }
+    }
     // A demo session has a way back, so its reply card shows "Return to
     // session" as a real one does; the demo runtime goes nowhere with it.
     if crate::demo::is_demo(&log.path) {

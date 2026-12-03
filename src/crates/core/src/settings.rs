@@ -12,6 +12,10 @@ impl crate::AgentHudCore {
         self.settings["clientHooks"] == true
     }
 
+    pub fn codex_desktop_questions_enabled(&self) -> bool {
+        self.settings["codexDesktopQuestions"] == true
+    }
+
     /// The clients whose opt-in approval hook the user turned on
     /// (`optInApprovals`); it goes in while client hooks are on.
     pub fn opt_in_approvals(&self) -> Vec<String> {
@@ -153,6 +157,10 @@ impl crate::AgentHudCore {
                     })
                 }) => {}
             "language" if value.as_str().is_some_and(|s| s.len() <= 32) => {}
+            "hudScreenId"
+                if value
+                    .as_str()
+                    .is_some_and(|id| id.len() <= 1024 && !id.contains('\0')) => {}
             "animations"
             | "showMenuBarIcon"
             | "appearanceFollowsScreen"
@@ -168,8 +176,10 @@ impl crate::AgentHudCore {
             | "answerInHud"
             | "autoApprove"
             | "clientHooks"
+            | "codexDesktopQuestions"
             | "launchAtLogin"
             | "hudVisible"
+            | "hudPrimaryOnly"
                 if value.is_boolean() => {}
             // Which agents' messages ask for a reply.
             "agentMessagesReplies"

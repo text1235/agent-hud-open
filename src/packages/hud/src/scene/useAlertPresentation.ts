@@ -73,8 +73,8 @@ export function useAlertPresentation({
       if (
         request &&
         !dragCandidate.current?.started &&
-        config.mode !== "notch" &&
-        config.separatesAgents
+        (request.kind === "question" ||
+          (config.mode !== "notch" && config.separatesAgents))
       ) {
         forceOpen();
       }

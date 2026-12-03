@@ -90,3 +90,92 @@ fn shortest_window_first_counts_only_on_a_simple_dock_with_numbers() {
         false
     ));
 }
+
+#[test]
+fn unchanged_plan_detects_os_move_resize_or_hidden_window_after_unlock() {
+    let saved = super::super::Rect {
+        x: -940,
+        y: 143,
+        width: 752,
+        height: 864,
+    };
+    assert!(placement_matches(true, true, saved, Some(saved)));
+    assert!(!placement_matches(
+        true,
+        true,
+        saved,
+        Some(super::super::Rect { x: 0, ..saved })
+    ));
+    assert!(!placement_matches(
+        true,
+        true,
+        saved,
+        Some(super::super::Rect {
+            width: 940,
+            ..saved
+        })
+    ));
+    assert!(!placement_matches(true, false, saved, Some(saved)));
+    assert!(!placement_matches(true, true, saved, None));
+    assert!(placement_matches(false, false, saved, None));
+    assert!(!placement_matches(false, true, saved, Some(saved)));
+}
+
+fn monitor(id: &str, x: i32, y: i32, width: u32, height: u32, primary: bool) -> HudMonitor {
+    let bounds = super::super::Rect {
+        x,
+        y,
+        width,
+        height,
+    };
+    HudMonitor {
+        screen_id: id.into(),
+        window_label: id.into(),
+        index: 0,
+        runtime_id: id.into(),
+        persistent_id: None,
+        name: None,
+        primary,
+        bounds,
+        work_area: bounds,
+        scale_factor: 1.0,
+        notch: None,
+        notch_coordinate_space: "global-logical-top-left",
+    }
+}
+
+#[test]
+fn manual_display_choice_is_single_and_falls_back_when_unplugged() {
+    let monitors = [
+        monitor("main", 0, 0, 1920, 1080, true),
+        monitor("left", -2560, 0, 2560, 1440, false),
+    ];
+    let mut settings = json!({"hudScreenId":"left","hudPrimaryOnly":true});
+    assert_eq!(selected_screen(monitors.iter(), &settings), Some("left"));
+    let selected = selected_screen(monitors.iter(), &settings);
+    assert_eq!(
+        monitors
+            .iter()
+            .filter(|monitor| display_visible(monitor, &settings, selected))
+            .count(),
+        1
+    );
+    assert_eq!(
+        selected_screen(monitors[..1].iter(), &settings),
+        Some("main")
+    );
+    settings["hudScreenId"] = json!("main");
+    assert_eq!(selected_screen(monitors.iter(), &settings), Some("main"));
+    settings["hudVisible"] = json!(false);
+    assert!(monitors
+        .iter()
+        .all(|monitor| !display_visible(monitor, &settings, Some("main"))));
+    settings["hudScreenId"] = json!("");
+    assert_eq!(selected_screen(monitors.iter(), &settings), None);
+    settings["hudScreenId"] = json!("missing");
+    assert_eq!(
+        selected_screen(monitors[1..].iter(), &settings),
+        Some("left")
+    );
+    assert_eq!(selected_screen(std::iter::empty(), &settings), None);
+}

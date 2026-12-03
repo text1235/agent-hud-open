@@ -38,6 +38,15 @@ impl HookEvidence {
                     session_title::display(&event.source, &event.session_id, &naming, cwd, None);
                 let at = iso(event.at_ms);
                 let mut session = json!({"id":event.session_id,"source":event.source,"title":label,"model":event.data["model"].as_str().unwrap_or("Unknown"),"cwd":cwd,"updatedAt":at,"lastMessageAt":at,"state":"idle","tokens":0,"cost":null,"contextPercent":null,"logPath":null,"parentId":null,"usageStatus":"unavailable","evidence":"completion-hook","liveFacts":{"turnId":event.data["turnId"],"turnStartedAt":null,"outcome":"completed","endedAt":at,"limitedUntil":null,"observedAt":at,"lastEventAt":at,"activity":null,"requests":[]}});
+                if event.source == "hermes" {
+                    session["evidence"] = json!("native-session-database");
+                    session["navigationTarget"] = event.data["navigationTarget"].clone();
+                    session["liveFacts"]["message"] = event.data["message"].clone();
+                    session["liveFacts"]["turnStartedAt"] = event.data["startedAtMs"]
+                        .as_i64()
+                        .map(iso)
+                        .unwrap_or(Value::Null);
+                }
                 self.overlay(&mut session, now, Some(event.at_ms), None);
                 // No log names its prompts: the reports do, else the client's
                 // one interface.

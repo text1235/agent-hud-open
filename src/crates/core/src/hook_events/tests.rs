@@ -3,6 +3,25 @@ use crate::iso;
 use serde_json::json;
 use std::collections::HashSet;
 
+#[test]
+fn hermes_native_completion_preserves_message_target_and_deduplicates() {
+    let at = 1_792_470_000_000i64;
+    let event = HookEvent {
+        source: "hermes".into(),
+        session_id: "hermes:20260101_fixture".into(),
+        at_ms: at,
+        kind: "completion".into(),
+        data: json!({"turnId":"message-1","message":"done","startedAtMs":at-1000,"navigationTarget":{"kind":"hermes-session","id":"20260101_fixture"}}),
+    };
+    let mut evidence = HookEvidence::default();
+    assert!(evidence.ingest_native_hermes(std::slice::from_ref(&event), at));
+    let sessions = evidence.extra_sessions(at, 1, &HashSet::new());
+    assert_eq!(sessions[0]["liveFacts"]["message"], "done");
+    assert_eq!(sessions[0]["navigationTarget"]["id"], "20260101_fixture");
+    assert_eq!(sessions[0]["evidence"], "native-session-database");
+    assert!(!evidence.ingest_native_hermes(&[event], at));
+}
+
 fn observation(state: &str, at: i64) -> HookEvent {
     HookEvent {
         source: "pi".into(),
